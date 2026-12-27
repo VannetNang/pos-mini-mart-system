@@ -10,6 +10,8 @@ class OrderCalculationServiceTest extends TestCase
 {
     public function test_tax_amount_is_money_not_the_rate(): void
     {
+        config(['pos.tax_rate' => 10]);
+
         $t = (new OrderCalculationService())->fromLines([
             ['price' => 4.50, 'quantity' => 2],
             ['price' => 3.00, 'quantity' => 1],
@@ -23,6 +25,8 @@ class OrderCalculationServiceTest extends TestCase
 
     public function test_cent_arithmetic_does_not_drift(): void
     {
+        config(['pos.tax_rate' => 10]);
+
         $t = (new OrderCalculationService())->fromLines([
             ['price' => 0.10, 'quantity' => 3],
             ['price' => 0.20, 'quantity' => 3],
@@ -35,7 +39,7 @@ class OrderCalculationServiceTest extends TestCase
 
     public function test_khr_total_rounds_up_to_the_configured_step(): void
     {
-        config(['pos.khr_per_usd' => 4100, 'pos.khr_rounding' => 100]);
+        config(['pos.tax_rate' => 10, 'pos.khr_per_usd' => 4100, 'pos.khr_rounding' => 100]);
         $svc = new OrderCalculationService();
 
         // 4.95 USD * 4100 = 20,295 -> 20,300

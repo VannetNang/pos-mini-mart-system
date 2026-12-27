@@ -24,6 +24,9 @@ class CheckoutTest extends TestCase
     {
         parent::setUp();
 
+        // These tests cover the tax-inclusive flow (10%); the app default is 0.
+        config(['pos.tax_rate' => 10]);
+
         $this->bakong = new FakeBakongGateway();
         $this->app->instance(BakongGateway::class, $this->bakong);
 

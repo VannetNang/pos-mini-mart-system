@@ -17,12 +17,12 @@ return [
     | Pricing
     |--------------------------------------------------------------------------
     | Product prices are stored in USD.
-    | - tax_rate:     percentage added on top of the sub-total (10 = 10%).
+    | - tax_rate:     percentage added on top of the sub-total (10 = 10%, 0 = no tax).
     | - khr_per_usd:  exchange rate used to build the KHQR (KHR) amount.
     | - khr_rounding: KHR totals are rounded UP to a multiple of this value
     |                 (KHR has no cents; 100 = nearest 100 riel).
     */
-    'tax_rate' => (float) env('POS_TAX_RATE', 10),
+    'tax_rate' => (float) env('POS_TAX_RATE', 0),
     'khr_per_usd' => (float) env('POS_KHR_PER_USD', 4100),
     'khr_rounding' => (int) env('POS_KHR_ROUNDING', 100),
 
