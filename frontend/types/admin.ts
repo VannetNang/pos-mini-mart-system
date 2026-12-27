@@ -133,3 +133,61 @@ export interface StaffPerformanceData {
 export interface LowStockData {
   products: Product[];
 }
+
+export type SoldProductsSort = "qty_desc" | "revenue_desc" | "name_asc";
+
+/** One aggregated product row from GET /admin/sold-products. */
+export interface SoldProductRow {
+  product_id: number;
+  product_name: string;
+  sku: string | null;
+  category_name: string;
+  image_url: string | null;
+  total_qty_sold: number;
+  total_revenue_usd: number;
+  total_revenue_khr: number;
+  orders_count: number;
+  avg_unit_price: number;
+}
+
+/** One bar in the best-sellers chart. */
+export interface SoldProductChartItem {
+  product_id: number;
+  product_name: string;
+  sku: string | null;
+  image_url: string | null;
+  total_qty_sold: number;
+  total_revenue_usd: number;
+  total_revenue_khr: number;
+}
+
+export interface SoldProductCategoryShare {
+  category_id: number | null;
+  name: string;
+  quantity_sold: number;
+  revenue: number;
+  revenue_khr: number;
+}
+
+export interface SoldProductsSummary {
+  total_units_sold: number;
+  total_revenue_usd: number;
+  total_revenue_khr: number;
+  unique_products_sold: number;
+  orders_count: number;
+  best_seller_qty: SoldProductChartItem | null;
+  best_seller_revenue: SoldProductChartItem | null;
+}
+
+/** GET /admin/sold-products -> data */
+export interface SoldProductsPage {
+  exchange_rate: number;
+  products: SoldProductRow[];
+  pagination: Pagination;
+  summary: SoldProductsSummary;
+  charts: {
+    top_products_qty: SoldProductChartItem[];
+    top_products_revenue: SoldProductChartItem[];
+    category_share: SoldProductCategoryShare[];
+  };
+}

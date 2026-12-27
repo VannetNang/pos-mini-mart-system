@@ -14,7 +14,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Package, LayoutDashboard, Users, ClipboardList, Clock, Tags, Settings } from "lucide-react";
+import { Package, PackageCheck, LayoutDashboard, Users, ClipboardList, Clock, Tags, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,13 @@ const AdminSidebar = ({ user }: { user: SessionUser }) => {
       title: "Orders",
       icon: ClipboardList,
       url: "/admin/orders",
+      color: "text-[#4cc9f0]",
+      exact: false,
+    },
+    {
+      title: "Order History",
+      icon: PackageCheck,
+      url: "/admin/order-history",
       color: "text-[#4cc9f0]",
       exact: false,
     },

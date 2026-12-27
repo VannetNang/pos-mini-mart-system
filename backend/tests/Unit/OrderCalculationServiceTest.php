@@ -75,6 +75,9 @@ class OrderCalculationServiceTest extends TestCase
 
         $a = $bakong->generateQr(54200, 'ORD-1');
         $b = $bakong->generateQr(54200, 'ORD-2');
+        // The QR payload carries a millisecond timestamp: wait past the current
+        // millisecond so the repeated bill number is a genuinely new QR.
+        usleep(2000);
         $again = $bakong->generateQr(54200, 'ORD-1');
 
         $this->assertNotSame($a['md5'], $b['md5']);
