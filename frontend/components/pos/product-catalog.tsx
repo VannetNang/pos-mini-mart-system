@@ -280,6 +280,11 @@ export function ProductCatalog() {
             ref={searchRef}
             id="pos-search"
             type="search"
+            inputMode="none"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             value={searchInput}
             onChange={(event) => updateSearch(event.target.value)}
             onFocus={() => setKeyboardOpen(true)}
