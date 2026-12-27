@@ -1,5 +1,6 @@
-/** Tax percent used for the instant cart preview. The server is the source of truth. */
-export const TAX_RATE_PERCENT = Number(process.env.NEXT_PUBLIC_TAX_RATE ?? "10");
+/** Fallback tax percent for the instant cart preview. The store settings and the server are the source of truth. */
+const ENV_TAX_RATE = Number(process.env.NEXT_PUBLIC_TAX_RATE ?? "0");
+export const TAX_RATE_PERCENT = Number.isFinite(ENV_TAX_RATE) ? ENV_TAX_RATE : 0;
 
 export function toCents(amount: number): number {
   return Math.round(amount * 100);

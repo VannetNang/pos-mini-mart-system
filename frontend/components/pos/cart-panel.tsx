@@ -110,9 +110,9 @@ export function CartPanel({ onPayCash, onPayQr }: CartPanelProps) {
       aria-label="Current order"
       className="flex max-h-[70svh] min-h-0 flex-col overflow-hidden rounded-xl border border-pos-line bg-pos-surface lg:h-full lg:max-h-none"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-pos-line px-4 py-3">
-        <h2 className="flex min-w-0 items-center gap-2 text-base font-bold text-pos-ink">
-          <ShoppingCart className="size-5 shrink-0 text-pos-secondary" aria-hidden />
+      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-pos-line px-3 py-2.5">
+        <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-pos-ink xl:text-base">
+          <ShoppingCart className="size-4 shrink-0 text-pos-secondary xl:size-5" aria-hidden />
           <span className="truncate">
             Current Order ({itemCount} {itemCount === 1 ? "Item" : "Items"})
           </span>
