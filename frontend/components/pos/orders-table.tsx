@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Download, Loader2, Receipt, Search } from "lucide-react";
+import { ChevronDown, Download, Loader2, PackageCheck, Receipt, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBox, PageShell, Pager } from "@/components/admin/common";
@@ -12,7 +13,14 @@ import { PosSelect } from "@/components/pos/pos-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cashierOptionsQueryOptions } from "@/lib/query/admin";
 import { shiftDate } from "@/lib/dates";
-import { formatDateTime, formatKhr, formatOrderNumber, formatUsd, todayInPhnomPenh } from "@/lib/format";
+import {
+  dateInPhnomPenh,
+  formatDateTime,
+  formatKhr,
+  formatOrderNumber,
+  formatUsd,
+  todayInPhnomPenh,
+} from "@/lib/format";
 import { fetchAllOrders, ordersQueryOptions, type OrdersFilter } from "@/lib/query/orders";
 import { cn } from "@/lib/utils";
 import type { Order, OrdersPage, OrderStatus } from "@/types/order";
@@ -39,6 +47,18 @@ const KHR_RATE = 4100;
 
 function itemCount(order: Order): number {
   return (order.items ?? []).reduce((sum, item) => sum + item.quantity, 0);
+}
+
+/** Deep link to Order History pre-filtered to this order's cashier and business day. */
+function soldProductsHref(order: Order): string {
+  const day = dateInPhnomPenh(order.paid_at ?? order.created_at);
+  const params = new URLSearchParams();
+
+  if (order.cashier?.id) params.set("staff_id", String(order.cashier.id));
+  params.set("date_from", day);
+  params.set("date_to", day);
+
+  return `/admin/order-history?${params.toString()}`;
 }
 
 function formatItems(count: number): string {
@@ -498,15 +518,27 @@ export function OrdersTable({
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex justify-end">
+                      <div className="flex flex-wrap justify-end gap-2">
                         {order.status === "completed" ? (
-                          <Button
-                            type="button"
-                            onClick={() => setReceipt(order)}
-                            className="h-10 bg-[#0d253f] font-semibold text-white hover:bg-[#16385c]"
-                          >
-                            <Receipt className="size-4 text-[#4cc9f0]" aria-hidden /> View Receipt
-                          </Button>
+                          <>
+                            <Button
+                              type="button"
+                              onClick={() => setReceipt(order)}
+                              className="h-10 bg-[#0d253f] font-semibold text-white hover:bg-[#16385c]"
+                            >
+                              <Receipt className="size-4 text-[#4cc9f0]" aria-hidden /> View Receipt
+                            </Button>
+                            <Button
+                              asChild
+                              variant="outline"
+                              className="h-10 border-2 border-[#0096c7]/40 bg-white font-semibold text-[#0d253f] hover:border-[#0096c7] hover:bg-[#4cc9f0]/15"
+                            >
+                              <Link href={soldProductsHref(order)}>
+                                <PackageCheck className="size-4 text-[#0096c7]" aria-hidden /> View Sold
+                                Products
+                              </Link>
+                            </Button>
+                          </>
                         ) : null}
                       </div>
                     </td>

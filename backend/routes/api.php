@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Admin\AnalyticsController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\SettingsController;
+use App\Http\Controllers\Api\Admin\SoldProductsController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\OrderController;
@@ -114,6 +115,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         // legacy aliases
         Route::post('/user/register', [UserController::class, 'store']);
         Route::delete('/user/{user}', [UserController::class, 'destroy']);
+
+        // Order History / Sold Products (aggregated completed order lines)
+        Route::get('/admin/sold-products', [SoldProductsController::class, 'index']);
+        Route::get('/admin/sold-products/export', [SoldProductsController::class, 'export']);
 
         // Dashboard analytics
         Route::prefix('/admin/analytics')->group(function () {

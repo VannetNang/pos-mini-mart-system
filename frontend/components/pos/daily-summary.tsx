@@ -20,7 +20,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -266,6 +265,8 @@ function CloseShiftDialog({
 }) {
   const queryClient = useQueryClient();
   const [actual, setActual] = useState("");
+  const [khr, setKhr] = useState("");
+  const [activeField, setActiveField] = useState<"usd" | "khr">("usd");
   const [notes, setNotes] = useState("");
 
   const close = useMutation({
@@ -292,6 +293,13 @@ function CloseShiftDialog({
   const variance =
     parsed !== null && !Number.isNaN(parsed) ? Math.round((parsed - expected) * 100) / 100 : null;
   const tone = variance === null ? "pending" : variance < 0 ? "short" : variance > 0 ? "over" : "balanced";
+  const activeValue = activeField === "usd" ? actual : khr;
+  const activeInputClass = cn(inputClass, "border-[#0096c7] ring-2 ring-[#4cc9f0]/40");
+
+  function updateActiveField(next: string) {
+    if (activeField === "usd") setActual(sanitizeFloat(next, true));
+    else setKhr(sanitizeFloat(next, false));
+  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -304,95 +312,121 @@ function CloseShiftDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90dvh] w-full max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-md sm:p-0">
+        <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-3 pr-12">
           <DialogTitle className="text-xl text-[#0d253f]">End Shift — Cash Reconciliation</DialogTitle>
           <DialogDescription>
             Count the drawer and enter the actual cash. This closes the shift and locks its totals.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-4">
-          <dl className="divide-y divide-slate-200 rounded-xl border-2 border-slate-200 bg-[#f4f7fa] px-3 text-sm">
-            <div className="flex justify-between gap-3 py-2.5">
-              <dt className="text-slate-600">Opening Float</dt>
-              <dd className="font-semibold tabular-nums text-[#0d253f]">{formatUsd(opening)}</dd>
-            </div>
-            <div className="flex justify-between gap-3 py-2.5">
-              <dt className="text-slate-600">Cash Sales</dt>
-              <dd className="font-semibold tabular-nums text-[#0d253f]">{formatUsd(cashSales)}</dd>
-            </div>
-            <div className="flex justify-between gap-3 py-2.5">
-              <dt className="font-bold text-[#0d253f]">Expected Cash in Drawer</dt>
-              <dd className="font-extrabold tabular-nums text-[#0096c7]">{formatUsd(expected)}</dd>
-            </div>
-          </dl>
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain px-5 py-3">
+            <dl className="divide-y divide-slate-200 rounded-xl border-2 border-slate-200 bg-[#f4f7fa] px-3 text-sm">
+              <div className="flex justify-between gap-3 py-2.5">
+                <dt className="text-slate-600">Opening Float</dt>
+                <dd className="font-semibold tabular-nums text-[#0d253f]">{formatUsd(opening)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 py-2.5">
+                <dt className="text-slate-600">Cash Sales</dt>
+                <dd className="font-semibold tabular-nums text-[#0d253f]">{formatUsd(cashSales)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 py-2.5">
+                <dt className="font-bold text-[#0d253f]">Expected Cash in Drawer</dt>
+                <dd className="font-extrabold tabular-nums text-[#0096c7]">{formatUsd(expected)}</dd>
+              </div>
+            </dl>
 
-          <label className="block space-y-1.5">
-            <span className="text-sm font-semibold text-[#0d253f]">Actual Cash Counted (USD)</span>
-            <input
-              autoFocus
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              value={actual}
-              onChange={(event) => setActual(event.target.value)}
-              placeholder={expected.toFixed(2)}
-              className={inputClass}
-              required
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold text-[#0d253f]">Actual Cash Counted (USD)</span>
+              <input
+                autoFocus
+                type="text"
+                inputMode="none"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={actual}
+                onFocus={() => setActiveField("usd")}
+                onChange={(event) => setActual(sanitizeFloat(event.target.value, true))}
+                placeholder={expected.toFixed(2)}
+                className={activeField === "usd" ? activeInputClass : inputClass}
+                required
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold text-[#0d253f]">Actual Cash Counted (KHR, optional)</span>
+              <input
+                type="text"
+                inputMode="none"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={khr}
+                onFocus={() => setActiveField("khr")}
+                onChange={(event) => setKhr(sanitizeFloat(event.target.value, false))}
+                placeholder="0"
+                className={activeField === "khr" ? activeInputClass : inputClass}
+              />
+            </label>
+
+            <TouchNumpad
+              value={activeValue}
+              onChange={updateActiveField}
+              allowDecimal={activeField === "usd"}
             />
-          </label>
 
-          <div
-            className={cn(
-              "flex items-center justify-between rounded-xl border-2 px-3 py-2.5",
-              tone === "short" && "border-[#d90429]/40 bg-[#d90429]/5",
-              tone === "over" && "border-[#ffd166] bg-[#ffd166]/20",
-              tone === "balanced" && "border-[#38b000]/40 bg-[#38b000]/10",
-              tone === "pending" && "border-slate-200 bg-slate-50",
-            )}
-          >
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Variance ({tone === "short" ? "Short" : tone === "over" ? "Over" : tone === "balanced" ? "Balanced" : "Live"})
-              </p>
-              <p
-                className={cn(
-                  "text-xl font-extrabold tabular-nums",
-                  tone === "short" && "text-[#d90429]",
-                  tone === "over" && "text-[#946200]",
-                  tone === "balanced" && "text-[#38b000]",
-                  tone === "pending" && "text-slate-500",
-                )}
-              >
-                {variance === null
-                  ? "$0.00"
-                  : variance === 0
-                    ? formatUsd(0)
-                    : `${variance > 0 ? "+" : "\u2212"}${formatUsd(Math.abs(variance))}`}
-              </p>
+            <div
+              className={cn(
+                "flex items-center justify-between rounded-xl border-2 px-3 py-2.5",
+                tone === "short" && "border-[#d90429]/40 bg-[#d90429]/5",
+                tone === "over" && "border-[#ffd166] bg-[#ffd166]/20",
+                tone === "balanced" && "border-[#38b000]/40 bg-[#38b000]/10",
+                tone === "pending" && "border-slate-200 bg-slate-50",
+              )}
+            >
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Variance ({tone === "short" ? "Short" : tone === "over" ? "Over" : tone === "balanced" ? "Balanced" : "Live"})
+                </p>
+                <p
+                  className={cn(
+                    "text-xl font-extrabold tabular-nums",
+                    tone === "short" && "text-[#d90429]",
+                    tone === "over" && "text-[#946200]",
+                    tone === "balanced" && "text-[#38b000]",
+                    tone === "pending" && "text-slate-500",
+                  )}
+                >
+                  {variance === null
+                    ? "$0.00"
+                    : variance === 0
+                      ? formatUsd(0)
+                      : `${variance > 0 ? "+" : "\u2212"}${formatUsd(Math.abs(variance))}`}
+                </p>
+              </div>
+              <span className="text-right text-xs text-slate-500">
+                Expected
+                <br />
+                <span className="font-bold tabular-nums text-[#0d253f]">{formatUsd(expected)}</span>
+              </span>
             </div>
-            <span className="text-right text-xs text-slate-500">
-              Expected
-              <br />
-              <span className="font-bold tabular-nums text-[#0d253f]">{formatUsd(expected)}</span>
-            </span>
+
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold text-[#0d253f]">Handover Note (optional)</span>
+              <textarea
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                maxLength={2000}
+                placeholder="Notes for the next shift or admin..."
+                className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm font-medium text-[#0d253f] outline-none transition-colors focus:border-[#0096c7] focus:ring-2 focus:ring-[#4cc9f0]/40"
+              />
+            </label>
           </div>
-
-          <label className="block space-y-1.5">
-            <span className="text-sm font-semibold text-[#0d253f]">Handover Note (optional)</span>
-            <textarea
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              rows={3}
-              maxLength={2000}
-              placeholder="Notes for the next shift or admin..."
-              className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-sm font-medium text-[#0d253f] outline-none transition-colors focus:border-[#0096c7] focus:ring-2 focus:ring-[#4cc9f0]/40"
-            />
-          </label>
-
-          <DialogFooter>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3">
             <Button
               type="button"
               variant="outline"
@@ -409,7 +443,7 @@ function CloseShiftDialog({
               {close.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               {close.isPending ? "Closing..." : "Close Shift"}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>
