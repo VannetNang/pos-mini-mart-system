@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 interface TouchNumpadProps {
   value: string;
   onChange: (next: string) => void;
-  onDone: () => void;
+  /** Called by the Done key. When omitted, the Done key is hidden. */
+  onDone?: () => void;
   /** False for whole-number currencies (KHR): hides the decimal key. */
   allowDecimal?: boolean;
   /** The input linked to this keypad. Clicks on it do not close the keypad. */
@@ -15,7 +16,7 @@ interface TouchNumpadProps {
 }
 
 const KEY_CLASS =
-  "flex min-h-[56px] select-none items-center justify-center rounded-xl bg-[#16385c] text-2xl font-bold tabular-nums text-[#f8f9fa] transition-colors active:bg-[#4cc9f0] active:text-[#0d253f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4cc9f0]";
+  "flex min-h-[48px] select-none items-center justify-center rounded-xl bg-[#16385c] px-2 py-2 text-xl font-bold tabular-nums text-[#f8f9fa] transition-colors active:bg-[#4cc9f0] active:text-[#0d253f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4cc9f0]";
 
 export function TouchNumpad({
   value,
@@ -28,6 +29,9 @@ export function TouchNumpad({
 
   // Close when the user taps outside the keypad and its linked input.
   useEffect(() => {
+    if (!onDone) return;
+    const done = onDone;
+
     function onPointerDown(event: PointerEvent) {
       const target = event.target as Node | null;
 
@@ -35,7 +39,7 @@ export function TouchNumpad({
       if (keypadRef.current?.contains(target)) return;
       if (linkedRef?.current?.contains(target)) return;
 
-      onDone();
+      done();
     }
 
     document.addEventListener("pointerdown", onPointerDown, true);
@@ -102,24 +106,33 @@ export function TouchNumpad({
         </button>
       </div>
 
-      <div className={cn("mt-2 grid gap-2", allowDecimal ? "grid-cols-2" : "grid-cols-1")}>
-        {allowDecimal ? (
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className={cn(KEY_CLASS, "text-lg")}
-          >
-            Clear
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={onDone}
-          className={cn(KEY_CLASS, "bg-[#4cc9f0] text-lg text-[#0d253f] active:bg-[#7ad9f5]")}
+      {allowDecimal || onDone ? (
+        <div
+          className={cn(
+            "mt-2 grid gap-2",
+            allowDecimal && onDone ? "grid-cols-2" : "grid-cols-1",
+          )}
         >
-          Done
-        </button>
-      </div>
+          {allowDecimal ? (
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              className={cn(KEY_CLASS, "text-lg")}
+            >
+              Clear
+            </button>
+          ) : null}
+          {onDone ? (
+            <button
+              type="button"
+              onClick={onDone}
+              className={cn(KEY_CLASS, "bg-[#4cc9f0] text-lg text-[#0d253f] active:bg-[#7ad9f5]")}
+            >
+              Done
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { PosSelect, POS_DATE_INPUT_CLASS } from "@/components/pos/pos-select";
 import { ReceiptModal } from "@/components/pos/receipt-modal";
+import { TouchNumpad } from "@/components/pos/touch-numpad";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { shiftDate } from "@/lib/dates";
@@ -124,10 +125,26 @@ function invalidateShiftQueries(queryClient: ReturnType<typeof useQueryClient>) 
   ]);
 }
 
+function sanitizeFloat(raw: string, allowDecimal: boolean): string {
+  const cleaned = raw.replace(/[^\d.]/g, "");
+
+  if (!allowDecimal) return cleaned.replace(/\./g, "");
+
+  const firstDot = cleaned.indexOf(".");
+
+  if (firstDot === -1) return cleaned;
+
+  const whole = cleaned.slice(0, firstDot);
+  const decimals = cleaned.slice(firstDot + 1).replace(/\./g, "").slice(0, 2);
+
+  return `${whole}.${decimals}`;
+}
+
 function StartShiftDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [usd, setUsd] = useState("");
   const [khr, setKhr] = useState("");
+  const [activeField, setActiveField] = useState<"usd" | "khr">("usd");
 
   const start = useMutation({
     mutationFn: () =>
@@ -157,45 +174,66 @@ function StartShiftDialog({ open, onClose }: { open: boolean; onClose: () => voi
     start.mutate();
   }
 
+  function updateActiveField(next: string) {
+    if (activeField === "usd") setUsd(sanitizeFloat(next, true));
+    else setKhr(sanitizeFloat(next, false));
+  }
+
+  const activeValue = activeField === "usd" ? usd : khr;
+  const activeInputClass = cn(inputClass, "border-[#0096c7] ring-2 ring-[#4cc9f0]/40");
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90dvh] w-full max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-md sm:p-0">
+        <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-3 pr-12">
           <DialogTitle className="text-xl text-[#0d253f]">Start Shift</DialogTitle>
           <DialogDescription>
             Count the cash in the drawer and enter the opening float.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-sm font-semibold text-[#0d253f]">Opening cash float (USD)</span>
-            <input
-              autoFocus
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              value={usd}
-              onChange={(event) => setUsd(event.target.value)}
-              placeholder="0.00"
-              className={inputClass}
-              required
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain px-5 py-3">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold text-[#0d253f]">Opening cash float (USD)</span>
+              <input
+                autoFocus
+                type="text"
+                inputMode="none"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={usd}
+                onFocus={() => setActiveField("usd")}
+                onChange={(event) => setUsd(sanitizeFloat(event.target.value, true))}
+                placeholder="0.00"
+                className={activeField === "usd" ? activeInputClass : inputClass}
+                required
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold text-[#0d253f]">Opening cash float (KHR, optional)</span>
+              <input
+                type="text"
+                inputMode="none"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={khr}
+                onFocus={() => setActiveField("khr")}
+                onChange={(event) => setKhr(sanitizeFloat(event.target.value, false))}
+                placeholder="0"
+                className={activeField === "khr" ? activeInputClass : inputClass}
+              />
+            </label>
+            <TouchNumpad
+              value={activeValue}
+              onChange={updateActiveField}
+              allowDecimal={activeField === "usd"}
             />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-semibold text-[#0d253f]">Opening cash float (KHR, optional)</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step="1"
-              value={khr}
-              onChange={(event) => setKhr(event.target.value)}
-              placeholder="0"
-              className={inputClass}
-            />
-          </label>
-          <DialogFooter>
+          </div>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3">
             <Button
               type="button"
               variant="outline"
@@ -212,7 +250,7 @@ function StartShiftDialog({ open, onClose }: { open: boolean; onClose: () => voi
               {start.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               {start.isPending ? "Starting..." : "Open Shift"}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

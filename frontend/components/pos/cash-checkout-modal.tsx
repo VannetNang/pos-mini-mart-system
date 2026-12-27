@@ -17,9 +17,10 @@ import {
 import { api } from "@/lib/api/client";
 import { ApiError, errorMessage, stockShortages } from "@/lib/api/errors";
 import { formatKhr, formatUsd } from "@/lib/format";
-import { fromCents, toCents } from "@/lib/money";
+import { fromCents, previewTotals, toCents } from "@/lib/money";
+import { DEFAULT_PUBLIC_SETTINGS, publicSettingsQueryOptions } from "@/lib/query/settings";
 import { cashTenderedSchema } from "@/schemas/checkout";
-import { selectCheckoutItems, selectTotals, useCartStore } from "@/stores/cart-store";
+import { selectCheckoutItems, useCartStore } from "@/stores/cart-store";
 import type { CashCheckoutResult, Order, Quote, StockShortage } from "@/types/order";
 
 type Currency = "usd" | "khr";
@@ -90,7 +91,9 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
 
   // Snapshot of the cart when the modal opened: what we quote is what we charge.
   const [items] = useState(() => selectCheckoutItems(lines));
-  const [previewTotal] = useState(() => selectTotals(lines).total);
+  const [previewLines] = useState(() =>
+    lines.map((line) => ({ price: line.price, quantity: line.quantity })),
+  );
   const [currency, setCurrency] = useState<Currency>("usd");
   const [tendered, setTendered] = useState("");
   const [numpadOpen, setNumpadOpen] = useState(false);
@@ -107,6 +110,7 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
     retry: false,
   });
 
+  const settings = useQuery(publicSettingsQueryOptions());
   const quoteShortages = stockShortages(quote.error);
 
   useEffect(() => {
@@ -124,6 +128,17 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
     if (quoted) syncFromQuote(quoted.items);
   }, [quoted, syncFromQuote]);
 
+  // Build the estimate with the same tax rate the server uses, so a real price
+  // change is the only reason the warning banner can show up.
+  const previewTaxRate = Number(
+    quote.data?.tax_rate ??
+      settings.data?.tax_rate_percent ??
+      DEFAULT_PUBLIC_SETTINGS.tax_rate_percent,
+  );
+  const previewTotal = useMemo(
+    () => previewTotals(previewLines, previewTaxRate).total,
+    [previewLines, previewTaxRate],
+  );
   const priceChanged = quoted !== undefined && toCents(quoted.total_price) !== toCents(previewTotal);
 
   const total = quote.data?.total_price ?? 0;
@@ -274,14 +289,17 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !checkout.isPending && onClose()}>
-      <DialogContent className="overflow-visible sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl">
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-md sm:p-0">
+        <DialogHeader className="shrink-0 border-b border-slate-200 px-5 py-3 pr-12">
+          <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl">
             <Banknote className="size-5 text-emerald-700" aria-hidden /> Cash payment
           </DialogTitle>
-          <DialogDescription>Enter the cash received from the customer.</DialogDescription>
+          <DialogDescription className="text-xs sm:text-sm">
+            Enter the cash received from the customer.
+          </DialogDescription>
         </DialogHeader>
 
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain px-5 py-3">
         {quote.isPending ? (
           <div className="flex justify-center p-10">
             <Loader2 className="size-6 animate-spin text-[#0096c7]" aria-label="Loading total" />
@@ -312,23 +330,23 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {priceChanged ? (
-              <div role="status" className="rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-sm font-medium text-amber-950">
+              <div role="status" className="rounded-xl border-2 border-amber-500 bg-amber-50 p-2.5 text-xs font-medium leading-relaxed text-amber-950 sm:text-sm">
                 Prices or stock changed since you built this order. The total below is the current one
                 (was {formatUsd(previewTotal)}).
               </div>
             ) : null}
 
-            <div className="rounded-xl bg-slate-900 p-4 text-white">
+            <div className="rounded-xl bg-slate-900 p-3 text-white">
               <p className="text-sm text-slate-300">Total due</p>
-              <p className="text-4xl font-extrabold tabular-nums">{totalPrimary}</p>
-              <p className="mt-1 text-sm tabular-nums text-slate-300">
+              <p className="text-3xl font-extrabold tabular-nums">{totalPrimary}</p>
+              <p className="mt-1 text-xs tabular-nums text-slate-300 sm:text-sm">
                 {totalSecondary}
                 {" \u00b7 "}
                 {rateText}
               </p>
-              <dl className="mt-3 flex gap-6 border-t border-slate-700 pt-2 text-xs tabular-nums text-slate-300">
+              <dl className="mt-2 flex gap-6 border-t border-slate-700 pt-2 text-xs tabular-nums text-slate-300">
                 <div>
                   <dt>Subtotal</dt>
                   <dd className="text-sm text-white">{formatUsd(quote.data.sub_total_price)}</dd>
@@ -352,8 +370,8 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
                 onClick={() => changeCurrency("usd")}
                 className={
                   isUsd
-                    ? "h-12 rounded-lg bg-[#0d253f] text-base font-bold text-[#f8f9fa]"
-                    : "h-12 rounded-lg text-base font-bold text-slate-600 hover:bg-white"
+                    ? "h-10 rounded-lg bg-[#0d253f] text-sm font-bold text-[#f8f9fa] sm:text-base"
+                    : "h-10 rounded-lg text-sm font-bold text-slate-600 hover:bg-white sm:text-base"
                 }
               >
                 USD ($)
@@ -365,8 +383,8 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
                 onClick={() => changeCurrency("khr")}
                 className={
                   !isUsd
-                    ? "h-12 rounded-lg bg-[#0d253f] text-base font-bold text-[#f8f9fa]"
-                    : "h-12 rounded-lg text-base font-bold text-slate-600 hover:bg-white"
+                    ? "h-10 rounded-lg bg-[#0d253f] text-sm font-bold text-[#f8f9fa] sm:text-base"
+                    : "h-10 rounded-lg text-sm font-bold text-slate-600 hover:bg-white sm:text-base"
                 }
               >
                 {"KHR (\u17db)"}
@@ -380,7 +398,7 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
                   type="button"
                   variant="outline"
                   onClick={() => pickQuickAmount(button.amount)}
-                  className="h-16 flex-col gap-0 border-2 border-slate-300 px-2 text-base font-bold leading-tight"
+                  className="h-12 flex-col gap-0 border-2 border-slate-300 px-2 text-sm font-bold leading-tight sm:text-base"
                 >
                   <span className="tabular-nums">{button.label}</span>
                   {button.sublabel ? (
@@ -400,8 +418,11 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
                 ref={inputRef}
                 id="cash-tendered"
                 type="text"
-                inputMode={isUsd ? "decimal" : "numeric"}
+                inputMode="none"
                 autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder={isUsd ? "0.00" : "0"}
                 value={tendered}
                 onFocus={() => setNumpadOpen(true)}
@@ -415,12 +436,12 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
                   if (event.key === "Enter") submit();
                 }}
                 aria-invalid={fieldError ? true : undefined}
-                className="h-14 border-2 border-slate-300 text-2xl font-bold tabular-nums"
+                className="h-12 border-2 border-slate-300 text-xl font-bold tabular-nums"
               />
               {fieldError ? <p className="text-sm font-medium text-red-700">{fieldError}</p> : null}
 
               {showNumpad ? (
-                <div className="absolute inset-x-0 top-full z-50 mt-2 rounded-xl bg-[#0d253f] p-2 shadow-2xl">
+                <div className="rounded-xl">
                   <TouchNumpad
                     value={tendered}
                     onChange={updateTendered}
@@ -435,14 +456,14 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
             <div
               className={
                 enough
-                  ? "flex items-center justify-between gap-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 p-4"
-                  : "flex items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 p-4"
+                  ? "flex items-center justify-between gap-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 p-3"
+                  : "flex items-center justify-between gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 p-3"
               }
               aria-live="polite"
             >
               <span className="font-semibold text-slate-900">Change due</span>
               <span className="text-right">
-                <span className="block text-3xl font-extrabold tabular-nums text-slate-900">
+                <span className="block text-2xl font-extrabold tabular-nums text-slate-900">
                   {changeDisplay.primary}
                 </span>
                 <span className="block text-sm font-semibold tabular-nums text-slate-500">
@@ -451,18 +472,32 @@ export function CashCheckoutModal({ onClose, onPaid }: CashCheckoutModalProps) {
               </span>
             </div>
 
+          </div>
+        )}
+        </div>
+
+        {showForm ? (
+          <div className="flex shrink-0 items-center gap-3 border-t border-slate-200 bg-white px-5 py-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={checkout.isPending}
+              onClick={onClose}
+              className="h-12 flex-1 border-2 border-slate-300 text-base font-semibold"
+            >
+              Cancel
+            </Button>
             <Button
               type="button"
               disabled={!enough || checkout.isPending}
               onClick={submit}
-              className="h-14 w-full bg-emerald-700 text-lg font-bold text-white hover:bg-emerald-800"
+              className="h-12 flex-[2] bg-emerald-700 text-base font-bold text-white hover:bg-emerald-800"
             >
               {checkout.isPending ? <Loader2 className="size-5 animate-spin" aria-hidden /> : null}
               {checkout.isPending ? "Processing..." : "Complete payment"}
             </Button>
-
           </div>
-        )}
+        ) : null}
       </DialogContent>
     </Dialog>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { AlertCircle, CheckCircle2, Loader2, QrCode, RefreshCw, TimerOff } from "lucide-react";
@@ -16,8 +16,9 @@ import {
 import { api } from "@/lib/api/client";
 import { ApiError, errorMessage, paidOrderFromError, stockShortages } from "@/lib/api/errors";
 import { formatCountdown, formatKhr, formatOrderNumber, formatUsd } from "@/lib/format";
-import { toCents } from "@/lib/money";
-import { selectCheckoutItems, selectTotals, useCartStore } from "@/stores/cart-store";
+import { previewTotals, toCents } from "@/lib/money";
+import { DEFAULT_PUBLIC_SETTINGS, publicSettingsQueryOptions } from "@/lib/query/settings";
+import { selectCheckoutItems, useCartStore } from "@/stores/cart-store";
 import type { CancelQrResult, Order, OrderResult, QrCheckoutResult } from "@/types/order";
 
 type Phase = "creating" | "ready" | "paid" | "expired" | "error";
@@ -36,12 +37,16 @@ export function KhqrCheckoutModal({ onClose, onPaid }: KhqrCheckoutModalProps) {
   const queryClient = useQueryClient();
 
   const [items] = useState(() => selectCheckoutItems(lines));
-  const [previewTotal] = useState(() => selectTotals(lines).total);
+  const [previewLines] = useState(() =>
+    lines.map((line) => ({ price: line.price, quantity: line.quantity })),
+  );
   const [phase, setPhase] = useState<Phase>("creating");
   const [result, setResult] = useState<QrCheckoutResult | null>(null);
   const [failure, setFailure] = useState<{ title: string; text: string } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const settled = useRef(false);
+
+  const settings = useQuery(publicSettingsQueryOptions());
 
   const finishPaid = useCallback(
     (order: Order) => {
@@ -191,6 +196,17 @@ export function KhqrCheckoutModal({ onClose, onPaid }: KhqrCheckoutModalProps) {
 
     if (phase !== "creating" && phase !== "paid") onClose();
   }
+
+  // Use the order's own tax rate so only a real price change triggers the banner.
+  const previewTaxRate = Number(
+    result?.order.tax_rate ??
+      settings.data?.tax_rate_percent ??
+      DEFAULT_PUBLIC_SETTINGS.tax_rate_percent,
+  );
+  const previewTotal = useMemo(
+    () => previewTotals(previewLines, previewTaxRate).total,
+    [previewLines, previewTaxRate],
+  );
 
   const urgent = remainingSeconds <= 30;
 
