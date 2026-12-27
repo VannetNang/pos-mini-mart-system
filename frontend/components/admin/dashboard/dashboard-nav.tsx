@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { summaryQueryOptions } from "@/lib/query/admin";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,9 @@ export function DashboardNav() {
 
     if (elements.length === 0) return;
 
+    // Scroll happens inside <main>, so observe relative to that container only.
+    const root = elements[0].closest("main");
+
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -34,7 +37,7 @@ export function DashboardNav() {
 
         if (visible[0]) setActive(visible[0].target.id);
       },
-      { rootMargin: "-96px 0px -65% 0px", threshold: 0 },
+      { root, rootMargin: "-120px 0px -65% 0px", threshold: 0 },
     );
 
     elements.forEach((element) => observer.observe(element));
@@ -42,15 +45,34 @@ export function DashboardNav() {
     return () => observer.disconnect();
   }, []);
 
-  function jump(id: string) {
+  function jump(id: string, event?: MouseEvent<HTMLButtonElement>) {
+    event?.preventDefault();
     setActive(id);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    const target = document.getElementById(id);
+    if (!target) return;
+
+    // Only scroll the <main> pane. Never scroll the window, so the admin shell
+    // and the navy sidebar stay fixed on iPad Safari.
+    const scroller = target.closest("main");
+    if (!scroller) return;
+
+    const navbar = document.querySelector<HTMLElement>('[aria-label="Dashboard sections"]');
+    const navbarHeight = navbar?.offsetHeight ?? 0;
+    const offsetTop =
+      target.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top +
+      scroller.scrollTop -
+      navbarHeight -
+      12;
+
+    scroller.scrollTo({ top: Math.max(0, offsetTop), behavior: "smooth" });
   }
 
   return (
     <nav
       aria-label="Dashboard sections"
-      className="sticky top-14 z-20 -mx-4 border-b border-slate-200/60 bg-[#f4f7fa]/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6"
+      className="sticky top-0 z-10 -mx-4 border-b border-slate-200 bg-[#f4f7fa]/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6"
     >
       <div className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5">
         {SECTIONS.map((section) => {
@@ -61,7 +83,7 @@ export function DashboardNav() {
             <button
               key={section.id}
               type="button"
-              onClick={() => jump(section.id)}
+              onClick={(event) => jump(section.id, event)}
               aria-current={isActive ? "true" : undefined}
               className={cn(
                 "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4cc9f0] lg:min-h-9 lg:px-3.5 lg:py-1.5",
